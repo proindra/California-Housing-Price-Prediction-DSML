@@ -1,152 +1,73 @@
-# California Housing Price Analysis & ML Preprocessing Pipeline
+# California Housing Price Analysis and Regression
 
-A complete end-to-end data science project demonstrating exploratory data analysis, data visualization, feature engineering, and machine learning preprocessing on the California Housing dataset.
+Predict the median house value of a California district from its location, housing stock, demographics, and proximity to the ocean. The project follows the data from exploratory analysis through model selection and a final held-out evaluation.
 
-> Inspired by *Hands-On Machine Learning with Scikit-Learn, Keras & TensorFlow* by Aurélien Géron.
-
----
-
-## Project Overview
-
-This project walks through the full data preparation pipeline required before training a machine learning model — from raw data exploration to a clean, encoded, and split dataset ready for model training. It demonstrates practical skills in **data wrangling**, **statistical analysis**, **data visualization**, and **scikit-learn preprocessing**.
-
----
-
-## Skills Demonstrated
-
-- **Exploratory Data Analysis (EDA)** — understanding data shape, types, distributions, and missing values
-- **Data Visualization** — histograms, scatter plots, geographic maps with population and price overlays
-- **Stratified Sampling** — preventing sampling bias using income-based stratification
-- **Feature Engineering** — creating income categories for stratified splitting
-- **Missing Value Imputation** — median-based imputation with `SimpleImputer`
-- **Categorical Encoding** — one-hot encoding with `OneHotEncoder`
-- **Train/Test Split** — both random and stratified approaches using scikit-learn
-
----
-
-## Tech Stack
-
-| Tool | Purpose |
-|---|---|
-| Python | Core language |
-| Pandas | Data manipulation and analysis |
-| NumPy | Numerical operations |
-| Matplotlib | Data visualization |
-| Scikit-learn | ML preprocessing (imputation, encoding, splitting) |
-| Jupyter Notebook | Interactive development environment |
-
----
+Inspired by *Hands-On Machine Learning with Scikit-Learn, Keras & TensorFlow* by Aurélien Géron.
 
 ## Dataset
 
-**Source:** California Housing Dataset (`housing.csv`)  
-**Size:** 20,640 records × 10 features
+The included [housing.csv](housing.csv) contains 20,640 districts with nine predictors and one target.
 
-| Feature | Type | Description |
-|---|---|---|
-| `longitude` / `latitude` | float64 | Geographic coordinates |
-| `housing_median_age` | float64 | Median age of houses in the block |
-| `total_rooms` / `total_bedrooms` | float64 | Room counts per block |
-| `population` / `households` | float64 | Demographic counts per block |
-| `median_income` | float64 | Median income (tens of thousands USD) |
-| `median_house_value` | float64 | **Target variable** — Median house value (USD) |
-| `ocean_proximity` | object | Categorical: distance to ocean |
+| Columns | Description |
+|---|---|
+| `longitude`, `latitude` | District coordinates |
+| `housing_median_age` | Median age of housing in the district |
+| `total_rooms`, `total_bedrooms` | District room and bedroom counts |
+| `population`, `households` | District population and household counts |
+| `median_income` | Median income in tens of thousands of dollars |
+| `ocean_proximity` | One of five ocean proximity categories |
+| `median_house_value` | Target, the district median house value in USD |
 
-**Data Quality Note:** `total_bedrooms` contains 207 missing values (~1%) — handled via median imputation.
+Only `total_bedrooms` has missing data (207 rows). Recorded median house values reach a ceiling of $500,001, so the actual-versus-predicted plot has a vertical band at the upper end.
 
----
+## Notebook guide
 
-## Project Structure
+| Notebook | Contents |
+|---|---|
+| [Analyzingthedata.ipynb](Analyzingthedata.ipynb) | Summary statistics, missing values, and distributions |
+| [Creating-a-Test-Set.ipynb](Creating-a-Test-Set.ipynb) | Introductory random split example |
+| [CreatingaTestSet.ipynb](CreatingaTestSet.ipynb) | Random splitting and income-based stratification |
+| [Visualizingthedata-Copy1.ipynb](Visualizingthedata-Copy1.ipynb) | Geographic scatter plots and feature correlations |
+| [further_processing.ipynb](further_processing.ipynb) | Separation of training features and labels |
+| [HandlingCategoricalAttributes.ipynb](HandlingCategoricalAttributes.ipynb) | Median imputation and one-hot encoding examples |
+| [ModelTraining.ipynb](ModelTraining.ipynb) | Standalone regression workflow, evaluation tables, and four diagnostic plots |
 
-```
-.
-├── housing.csv                          # Raw dataset
-├── Analyzingthedata.ipynb               # EDA — distributions, statistics, null checks
-├── CreatingaTestSet.ipynb               # Stratified + random train/test split
-├── Creating-a-Test-Set.ipynb            # Random split exploration
-├── Visualizingthedata-Copy1.ipynb       # Geographic & correlation visualizations
-├── further_processing.ipynb            # Feature/label separation
-└── HandlingCategoricalAttributes.ipynb  # Imputation + One-Hot Encoding
-```
+## Training and evaluation
 
----
+1. Reproduce the original 80/20 split with `StratifiedShuffleSplit`. The five income bands use boundaries at 1.5, 3.0, 4.5, and 6.0. They determine the split and are excluded from the features. This leaves 16,512 training districts and 4,128 test districts.
+2. Combine median imputation and `StandardScaler` for the eight numerical predictors with `OneHotEncoder(handle_unknown="ignore")` for ocean proximity in a `ColumnTransformer`. Each regressor has its own scikit-learn pipeline, so each validation fold uses preprocessing fitted only on its training rows.
+3. Compare ordinary Linear Regression, a Decision Tree, and a 100-tree Random Forest on the same five shuffled training folds. Select the lowest mean validation RMSE. All randomized splits and estimators use seed 42.
+4. Tune the winning model with `GridSearchCV` using the same folds, including the baseline settings among the candidates. Refit the best configuration on all training rows and predict the held-out rows once.
 
-## Workflow
+## Results
 
-### Step 1 — Exploratory Data Analysis
-- Loaded and inspected the dataset using `df.info()`, `df.describe()`, and `value_counts()`
-- Identified data types, null counts, and feature distributions
-- Plotted histograms for all 9 numerical features to understand skewness and outliers
+Scores below are means across the five validation folds. MAE and RMSE are in dollars. MSE is in squared dollars, shown in billions. RMSE is averaged per fold, so its square can differ from the mean MSE.
 
-### Step 2 — Train/Test Splitting
-- Implemented a **custom random shuffle-and-split** function (80/20 split, `seed=42`)
-- Identified `median_income` as the most important feature for stratification
-- Created income categories using `pd.cut()` and applied **`StratifiedShuffleSplit`** to ensure representative splits
-- Validated that income distribution in the test set mirrors the full dataset
+| Model | R² | MAE (USD) | MSE (billion USD²) | RMSE (USD) |
+|---|---:|---:|---:|---:|
+| Linear Regression | 0.6417 | 49,980.45 | 4.795776 | 69,240.62 |
+| Decision Tree | 0.6431 | 43,321.59 | 4.774667 | 69,084.70 |
+| Random Forest | 0.8122 | 32,517.06 | 2.514065 | 50,125.91 |
+| **Tuned Random Forest** | **0.8169** | **32,328.06** | **2.450165** | **49,487.53** |
 
-### Step 3 — Geographic Visualization
-- Plotted latitude vs. longitude to visualize California's housing geography
-- Used `alpha=0.2` to reveal population density clusters
-- Created a bubble chart with **bubble size = population** and **color = house value** using the `jet` colormap — clearly revealing the coastal price premium
+The Random Forest won the baseline comparison. The grid tested `max_features` of 1.0 and 0.7 and `min_samples_leaf` of 1 and 2. Using `max_features=0.7` and `min_samples_leaf=2` reduced mean validation RMSE by $638.38 (1.27%).
 
-### Step 4 — Feature & Label Separation
-- Separated features (`X`) from the target label (`y = median_house_value`)
-- Training set: **16,512 samples × 9 features**
+**Final held-out test.** On 4,128 districts, the tuned forest achieved R² **0.8335**, MAE **$30,812.13**, MSE **2.170247 billion USD²**, and RMSE **$46,585.91**. The MAE means the predicted district median was about $30,812 away from the recorded median on average.
 
-### Step 5 — Preprocessing Pipeline
-- **Missing Value Imputation:** Applied `SimpleImputer(strategy="median")` to fill 207 missing `total_bedrooms` values
-- **Categorical Encoding:** Applied `OneHotEncoder` to `ocean_proximity`, producing 5 binary columns
-- Final preprocessed output: **16,512 rows × 5 one-hot encoded columns**
+## Installation and execution
 
----
+From the repository root, with Python and a virtual environment active, install the package versions used for the recorded run (Python 3.14.6).
 
-## Key Findings
-
-- **Coastal premium is real:** Properties near the ocean (`<1H OCEAN`, `NEAR BAY`, `NEAR OCEAN`) command significantly higher prices
-- **Income is the strongest predictor:** `median_income` shows the highest correlation with `median_house_value`
-- **Right-skewed features:** `total_rooms`, `total_bedrooms`, `population`, and `households` are heavily skewed — log transformation would be beneficial before modeling
-- **Price ceiling effect:** `median_house_value` is capped at $500,001, creating a visible spike in the histogram — a potential issue for regression models
-- **Stratified sampling matters:** Random splitting alone can misrepresent income groups; stratified splitting ensures unbiased evaluation
-
----
-
-## How to Run
-
-### Prerequisites
 ```bash
-pip install pandas numpy matplotlib scikit-learn jupyter
+python -m pip install numpy==2.4.6 pandas==3.0.3 matplotlib==3.11.0 scikit-learn==1.9.0 notebook==7.5.7
+python -m notebook
 ```
 
-### Steps
-1. Clone or download this repository
-2. Place `housing.csv` in the project root directory
-3. Launch Jupyter: `jupyter notebook`
-4. Run notebooks in the following order:
-
-```
-1. Analyzingthedata.ipynb
-2. CreatingaTestSet.ipynb
-3. Visualizingthedata-Copy1.ipynb
-4. further_processing.ipynb
-5. HandlingCategoricalAttributes.ipynb
-```
-
----
-
-## What's Next (Future Work)
-
-- Build and evaluate regression models (Linear Regression, Random Forest, XGBoost)
-- Apply feature scaling (StandardScaler / MinMaxScaler)
-- Engineer new features (e.g., `rooms_per_household`, `bedrooms_per_room`)
-- Build a full `Pipeline` using scikit-learn's `Pipeline` and `ColumnTransformer`
-- Hyperparameter tuning with `GridSearchCV` / `RandomizedSearchCV`
-- Model evaluation using RMSE, MAE, and cross-validation
-
----
+Open **ModelTraining.ipynb** and choose **Run All Cells**. It reads the included CSV directly and can run independently of the exploratory notebooks. The saved outputs include the CV comparison, actual versus predicted prices, residuals against predicted prices, and impurity-based importance for each Random Forest input.
 
 ## Author
 
 **Prajwal**  
-Aspiring Data Scientist | Passionate about turning raw data into actionable insights  
+Aspiring Data Scientist | Passionate about turning raw data into actionable insights
 
 > *"Data is the new oil — but only if you know how to refine it."*
